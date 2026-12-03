@@ -1,0 +1,58 @@
+{
+  "_notes": [
+    "One config drives every script: inspect -> probe -> groups -> extract -> build -> validate.",
+    "All paths are absolute. work_dir holds intermediates; output_dir is the delivered package.",
+    "joints[] is the actuation contract: axis, limits and motor parameters. Never leave zeros.",
+    "extras{} maps CAD part names that the exporter dropped onto their target link.",
+    "This example is the real configuration used for the Roborigo v2 repair."
+  ],
+  "robot": "Roborigo_v2",
+  "assembly": "C:\\Users\\admin\\Documents\\SW\\Roborigo_V0.1\\Roborigo.SLDASM",
+  "export_dir": "C:\\Users\\admin\\Documents\\SW\\Roborigo_URDF_v2",
+  "export_urdf": "urdf/Roborigo_URDF_v2.urdf",
+  "export_csv": "urdf/Roborigo_URDF_v2.csv",
+  "work_dir": "C:\\Users\\admin\\Documents\\SW\\_build\\roborigo_v2_skill",
+  "output_dir": "C:\\Users\\admin\\Documents\\SW\\_build\\Roborigo_v2_skill_out",
+  "solidworks": {
+    "progid": "SldWorks.Application.33",
+    "interop": "D:\\SW2025\\SolidWorks2025\\SOLIDWORKS\\api\\redist\\SolidWorks.Interop.sldworks.dll"
+  },
+  "frames": {
+    "body": "base_",
+    "export_root": "Origin_global"
+  },
+  "max_faces": 120000,
+  "kinematics_checks": {
+    "up_axis": "Z",
+    "lowest_links": ["left_ankle_roll_Link", "right_ankle_roll_Link"],
+    "highest_link": "torso_Link"
+  },
+  "extras": {
+    "R_hip-ankle^Roborigo-1/髋部电机固定盘整体-1": "base_link",
+    "镜向R_hip-ankle^Roborigo-2/镜向髋部电机固定盘整体-1": "base_link",
+    "torso^Roborigo-1/腰部板块-1": "torso_Link"
+  },
+  "joints": [
+    {"name": "left_thigh_pitch_joint",  "axis": [0, 1, 0],  "lower": -1.5708, "upper": 0.7854, "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "left_thigh_roll_joint",   "axis": [1, 0, 0],  "lower": -0.3491, "upper": 0.7854, "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "left_thigh_yaw_joint",    "axis": [0, 0, 1],  "lower": -0.7854, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_knee_joint",         "axis": [0, 1, 0],  "lower": 0.0,     "upper": 1.2217, "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "left_ankle_pitch_joint",  "axis": [0, 1, 0],  "lower": -0.4363, "upper": 0.4363, "effort": 10, "velocity": 12, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_ankle_roll_joint",   "axis": [1, 0, 0],  "lower": -0.4363, "upper": 0.4363, "effort": 10, "velocity": 12, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_thigh_pitch_joint", "axis": [0, -1, 0], "lower": -0.7854, "upper": 1.5708, "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "right_thigh_roll_joint",  "axis": [1, 0, 0],  "lower": -0.7854, "upper": 0.3491, "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "right_thigh_yaw_joint",   "axis": [0, 0, 1],  "lower": -0.7854, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_knee_joint",        "axis": [0, -1, 0], "lower": -1.2217, "upper": 0.0,    "effort": 25, "velocity": 24, "damping": 0.0432, "friction": 0.51},
+    {"name": "right_ankle_pitch_joint", "axis": [0, -1, 0], "lower": -0.4363, "upper": 0.4363, "effort": 10, "velocity": 12, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_ankle_roll_joint",  "axis": [1, 0, 0],  "lower": -0.4363, "upper": 0.4363, "effort": 10, "velocity": 12, "damping": 0.0306, "friction": 0.146},
+    {"name": "torso_joint",             "axis": [0, 0, 1],  "lower": -0.7854, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_arm_pitch_joint",    "axis": [0, 1, 0],  "lower": -2.3562, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_arm_roll_joint",     "axis": [1, 0, 0],  "lower": 0.0,     "upper": 2.3562, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_arm_yaw_joint",      "axis": [0, 0, 1],  "lower": -0.7854, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "left_elbow_pitch_joint",  "axis": [0, -1, 0], "lower": -1.5708, "upper": 0.8727, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_arm_pitch_joint",   "axis": [0, -1, 0], "lower": -0.7854, "upper": 2.3562, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_arm_roll_joint",    "axis": [1, 0, 0],  "lower": -2.3562, "upper": 0.0,    "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_arm_yaw_joint",     "axis": [0, 0, 1],  "lower": -0.7854, "upper": 0.7854, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146},
+    {"name": "right_elbow_pitch_joint", "axis": [0, 1, 0],  "lower": -0.8727, "upper": 1.5708, "effort": 10, "velocity": 24, "damping": 0.0306, "friction": 0.146}
+  ]
+}

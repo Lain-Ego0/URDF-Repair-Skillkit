@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>URDF check</title>
+<style>
+  html,body{margin:0;height:100%;background:#f2f3f5;overflow:hidden;font:13px/1.4 -apple-system,Segoe UI,sans-serif}
+  #hud{position:fixed;left:12px;top:10px;color:#333;background:#fffc;padding:6px 10px;border-radius:6px;z-index:2}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="hud">loading…</div>
+<canvas id="c"></canvas>
+<script type="module">
+// Minimal robot-agnostic URDF viewer used by render_web.js.
+// Query: urdf=<path>  pose=zero|flex  view=iso|front|side|back|top  q=joint:rad,joint:rad
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const P = new URLSearchParams(location.search);
+const urdfUrl = P.get('urdf') || './urdf/robot.urdf';
+const poseName = P.get('pose') || 'zero';
+const viewName = P.get('view') || 'iso';
+const hud = document.getElementById('hud');
+
+const num = s => (s || '0 0 0').trim().split(/\s+/).map(Number);
+const euler = (r, p, y) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r, p, y, 'ZYX'));
+
+async function main() {
+  const xml = await (await fetch(urdfUrl)).text();
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const robot = doc.querySelector('robot');
+  const loader = new STLLoader();
+  const links = {};
+  for (const le of robot.querySelectorAll('link')) {
+    const name = le.getAttribute('name');
+    const meshEl = le.querySelector('visual geometry mesh');
+    const colEl = le.querySelector('visual material color');
+    const rgba = (colEl ? colEl.getAttribute('rgba') : '0.8 0.8 0.8 1').split(/\s+/).map(Number);
+    const group = new THREE.Group();
+    group.name = name;
+    if (meshEl) {
+      const url = meshEl.getAttribute('filename').replace(/^package:\/\/[^/]+\//, './');
+      const geom = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      geom.computeVertexNormals();
+      group.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+        color: new THREE.Color(rgba[0], rgba[1], rgba[2]), metalness: 0.15, roughness: 0.62 })));
+    }
+    links[name] = { name, group, children: [] };
+  }
+  const joints = [];
+  for (const je of robot.querySelectorAll('joint')) {
+    const o = je.querySelector('origin'), ax = je.querySelector('axis'), lim = je.querySelector('limit');
+    const j = {
+      name: je.getAttribute('name'), type: je.getAttribute('type'),
+      parent: je.querySelector('parent').getAttribute('link'),
+      child: je.querySelector('child').getAttribute('link'),
+      xyz: num(o && o.getAttribute('xyz')), rpy: num(o && o.getAttribute('rpy')),
+      axis: num(ax && ax.getAttribute('axis') || '0 0 1'),
+      lower: lim ? parseFloat(lim.getAttribute('lower')) : 0,
+      upper: lim ? parseFloat(lim.getAttribute('upper')) : 0,
+    };
+    joints.push(j);
+    links[j.parent].children.push(j);
+  }
+  // "flex" bends every joint 65% towards its wider side; q=... overrides individual joints
+  const pose = {};
+  if (poseName === 'flex') {
+    for (const j of joints) {
+      if (j.type === 'fixed') continue;
+      pose[j.name] = 0.65 * (Math.abs(j.upper) >= Math.abs(j.lower) ? j.upper : j.lower);
+    }
+  }
+  const custom = P.get('q');
+  if (custom) for (const pair of custom.split(',')) {
+    const [k, v] = pair.split(':');
+    pose[k.trim()] = parseFloat(v);
+  }
+  for (const [jn, v] of Object.entries(pose)) {
+    const j = joints.find(x => x.name === jn);
+    if (!j) throw new Error('unknown joint in q=: ' + jn);
+    if (j.type !== 'fixed' && (v < j.lower - 1e-9 || v > j.upper + 1e-9)) {
+      throw new Error(`pose outside limits: ${jn}=${v} not in [${j.lower}, ${j.upper}]`);
+    }
+  }
+  function build(linkName, parentObj) {
+    const L = links[linkName];
+    parentObj.add(L.group);
+    for (const j of L.children) {
+      const origin = new THREE.Matrix4().makeTranslation(j.xyz[0], j.xyz[1], j.xyz[2])
+        .multiply(euler(j.rpy[0], j.rpy[1], j.rpy[2]));
+      const child = new THREE.Group();
+      if (j.type === 'revolute' || j.type === 'continuous') {
+        child.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(...j.axis).normalize(), pose[j.name] || 0));
+      }
+      child.applyMatrix4(origin);
+      L.group.add(child);
+      build(j.child, child);
+    }
+  }
+  const rootName = Object.keys(links).find(n => !joints.some(j => j.child === n));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf2f3f5);
+  const robotRoot = new THREE.Group();
+  scene.add(robotRoot);
+  build(rootName, robotRoot);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.15));
+  const d1 = new THREE.DirectionalLight(0xffffff, 1.7); d1.position.set(2, 3, 4); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.75); d2.position.set(-3, -1, -2); scene.add(d2);
+
+  const box = new THREE.Box3().setFromObject(robotRoot);
+  const ctr = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const radius = size.length() * 0.5;
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  const W = 1000, H = 1000;
+  renderer.setSize(W, H, false);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const cam = new THREE.PerspectiveCamera(32, W / H, 0.01, 50);
+  const dirs = { front: new THREE.Vector3(1, 0, 0), side: new THREE.Vector3(0, -1, 0),
+                 back: new THREE.Vector3(-1, 0, 0), top: new THREE.Vector3(0.001, 0, 1),
+                 iso: new THREE.Vector3(0.95, -0.75, 0.55) };
+  const dir = (dirs[viewName] || dirs.iso).clone().normalize();
+  cam.position.copy(ctr).addScaledVector(dir, radius / Math.tan((32 * Math.PI / 180) / 2) * 1.05);
+  cam.up.set(0, 0, 1);
+  cam.lookAt(ctr);
+  const grid = new THREE.GridHelper(1.0, 20, 0xbfc4c9, 0xd9dde1);
+  grid.rotation.x = Math.PI / 2;
+  grid.position.set(ctr.x, ctr.y, box.min.z);
+  scene.add(grid);
+  renderer.render(scene, cam);
+
+  let tris = 0;
+  robotRoot.traverse(o => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; });
+  hud.textContent = `${robot.getAttribute('name')}  links=${Object.keys(links).length} ` +
+    `joints=${joints.length}  pose=${poseName}  view=${viewName}  tris=${Math.round(tris)}  ` +
+    `size=${size.x.toFixed(2)}x${size.y.toFixed(2)}x${size.z.toFixed(2)} m`;
+  window.__model = { name: robot.getAttribute('name'), links: Object.keys(links).length,
+                     joints: joints.length, tris, size: [size.x, size.y, size.z],
+                     bounds: { min: box.min.toArray(), max: box.max.toArray() } };
+  window.__ready = true;
+}
+main().catch(err => {
+  hud.textContent = 'ERROR: ' + err.message;
+  window.__error = String(err && err.message || err);
+});
+</script>
+</body>
+</html>
